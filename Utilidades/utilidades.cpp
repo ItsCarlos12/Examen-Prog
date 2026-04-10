@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <ctime>
+#include <algorithm>
 
 using namespace std;
 
@@ -171,6 +172,41 @@ string barraProgreso(double porcentaje, int largo) {
     }
     barra += "] " + formatoNota(porcentaje) + "%";
     return barra;
+}
+
+double calcularPromedio(const vector<double>& valores) {
+    if (valores.empty()) return 0.0;
+
+    double suma = 0.0;
+    for (double valor : valores) {
+        suma += valor;
+    }
+
+    return suma / static_cast<double>(valores.size());
+}
+
+double calcularMediana(vector<double> valores) {
+    if (valores.empty()) return 0.0;
+
+    sort(valores.begin(), valores.end());
+    size_t n = valores.size();
+
+    if (n % 2 == 0) {
+        return (valores[n / 2 - 1] + valores[n / 2]) / 2.0;
+    }
+    return valores[n / 2];
+}
+
+double calcularDesviacionEstandar(const vector<double>& valores, double media) {
+    if (valores.empty()) return 0.0;
+
+    double sumaDif = 0.0;
+    for (double valor : valores) {
+        double dif = valor - media;
+        sumaDif += dif * dif;
+    }
+
+    return sqrt(sumaDif / static_cast<double>(valores.size()));
 }
 
 }  // namespace util

@@ -17,6 +17,7 @@ bool validarNombre(const std::string& nombre);
 bool validarCarrera(const std::string& carrera, const std::vector<std::string>& carrerasValidas);
 bool validarSemestre(int semestre);
 bool validarAsistencia(double porcentaje);
+bool normalizarPesos(double& peso1, double& peso2, double& peso3, double tolerancia = 0.01);
 int validarEntradaEntera(const std::string& mensaje, int minimo, int maximo);
 double validarEntradaDecimal(const std::string& mensaje, double minimo, double maximo);
 

@@ -1,6 +1,5 @@
 #include "sistema_notas.hpp"
 
-#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -69,38 +68,7 @@ void SistemaNotas::menu() const {
 
 double SistemaNotas::calcularFinal(int idx) {
     modelo::Estudiante& estudiante = estudiantes_[idx];
-    double final = estudiante.getNota1() * pesoP1 + estudiante.getNota2() * pesoP2 + estudiante.getNota3() * pesoP3;
-    final = util::redondear(final, 2);
-    estudiante.setNotaFinal(final);
-    return final;
-}
-
-string SistemaNotas::obtenerLetra(double nota) const {
-    if (nota >= 90) return "A";
-    if (nota >= 80) return "B";
-    if (nota >= 70) return "C";
-    if (nota >= 60) return "D";
-    return "F";
-}
-
-string SistemaNotas::obtenerEstado(double nota) const {
-    if (nota >= notaMinima) return "APROBADO";
-    return "REPROBADO";
-}
-
-string SistemaNotas::obtenerEstadoAsistencia(double asistencia) const {
-    if (asistencia >= asistenciaMinima) return "Cumple";
-    return "NO CUMPLE";
-}
-
-bool SistemaNotas::estaEnRiesgo(int idx) {
-    double final = calcularFinal(idx);
-    double asistencia = estudiantes_[idx].getAsistencia();
-
-    if (final >= 55.0 && final <= 65.0) return true;
-    if (asistencia < asistenciaMinima && final < 70.0) return true;
-    if (final < notaMinima) return true;
-    return false;
+    return estudiante.calcularNotaFinal(pesoP1, pesoP2, pesoP3);
 }
 
 void SistemaNotas::agregarEstudiante() {
@@ -243,9 +211,9 @@ void SistemaNotas::calcularNotaIndividual() {
     }
 
     double final = calcularFinal(num);
-    string letra = obtenerLetra(final);
-    string estado = obtenerEstado(final);
-    string estadoAsistencia = obtenerEstadoAsistencia(est.getAsistencia());
+    string letra = est.obtenerLetra();
+    string estado = est.obtenerEstado(notaMinima);
+    string estadoAsistencia = est.obtenerEstadoAsistencia(asistenciaMinima);
 
     cout << "\n" << util::lineaSeparadora(55, '=') << endl;
     cout << "         BOLETA DE CALIFICACIONES" << endl;
@@ -270,11 +238,11 @@ void SistemaNotas::calcularNotaIndividual() {
     cout << "  " << util::barraProgreso(est.getAsistencia()) << endl;
     cout << "  Estado: " << estadoAsistencia << " (minimo: " << asistenciaMinima << "%)" << endl;
 
-    if (est.getAsistencia() < asistenciaMinima && final >= notaMinima) {
+    if (!est.cumpleAsistencia(asistenciaMinima) && est.estaAprobado(notaMinima)) {
         cout << "\n  *** ADVERTENCIA: Aprobado por nota pero NO cumple asistencia ***" << endl;
     }
 
-    if (estaEnRiesgo(num)) {
+    if (est.estaEnRiesgoAcademico(notaMinima, asistenciaMinima)) {
         cout << "\n  >>> ALERTA: ESTUDIANTE EN RIESGO ACADEMICO <<<" << endl;
     }
 
@@ -316,15 +284,15 @@ void SistemaNotas::calcularTodas() {
         if (!est.estaInscrito()) continue;
 
         double final = calcularFinal(static_cast<int>(i));
-        string estado = obtenerEstado(final);
-        string letra = obtenerLetra(final);
-        string estadoAsistencia = obtenerEstadoAsistencia(est.getAsistencia());
+        string estado = est.obtenerEstado(notaMinima);
+        string letra = est.obtenerLetra();
+        string estadoAsistencia = est.obtenerEstadoAsistencia(asistenciaMinima);
 
         cout << util::rellenarDerecha(est.getNombre(), 25) << util::rellenarDerecha(est.getCarrera(), 16)
                   << util::rellenarDerecha(util::formatoNota(final), 8) << util::rellenarDerecha(letra, 7)
                   << util::rellenarDerecha(estado, 12) << util::rellenarDerecha(estadoAsistencia, 10) << endl;
 
-        if (final >= notaMinima) {
+        if (est.estaAprobado(notaMinima)) {
             aprobados++;
         } else {
             reprobados++;
@@ -390,7 +358,7 @@ void SistemaNotas::estadisticas() {
         return;
     }
 
-    double suma = 0.0;
+    vector<double> notasFinales;
     double maxNota = 0.0;
     double minNota = 100.0;
     string mejorAlumno;
@@ -409,10 +377,10 @@ void SistemaNotas::estadisticas() {
 
         activos++;
         double final = calcularFinal(static_cast<int>(i));
-        suma += final;
+        notasFinales.push_back(final);
         sumaAsistencia += est.getAsistencia();
 
-        if (est.getAsistencia() < asistenciaMinima) bajosAsistencia++;
+        if (!est.cumpleAsistencia(asistenciaMinima)) bajosAsistencia++;
         if (final > maxNota) {
             maxNota = final;
             mejorAlumno = est.getNombre();
@@ -422,7 +390,7 @@ void SistemaNotas::estadisticas() {
             peorAlumno = est.getNombre();
         }
 
-        if (final >= notaMinima) {
+        if (est.estaAprobado(notaMinima)) {
             aprobados++;
         } else {
             reprobados++;
@@ -434,39 +402,10 @@ void SistemaNotas::estadisticas() {
         return;
     }
 
-    double promedio = suma / activos;
+    double promedio = util::calcularPromedio(notasFinales);
     double promedioAsistencia = sumaAsistencia / activos;
-
-    double sumaDif = 0.0;
-    for (const modelo::Estudiante& est : estudiantes_) {
-        if (!est.estaInscrito()) continue;
-        sumaDif += pow(est.getNotaFinal() - promedio, 2.0);
-    }
-    double desviacion = sqrt(sumaDif / activos);
-
-    double notasOrdenadas[80];
-    int k = 0;
-    for (const modelo::Estudiante& est : estudiantes_) {
-        if (!est.estaInscrito()) continue;
-        notasOrdenadas[k++] = est.getNotaFinal();
-    }
-
-    for (int i = 0; i < k - 1; i++) {
-        for (int j = 0; j < k - i - 1; j++) {
-            if (notasOrdenadas[j] > notasOrdenadas[j + 1]) {
-                double temp = notasOrdenadas[j];
-                notasOrdenadas[j] = notasOrdenadas[j + 1];
-                notasOrdenadas[j + 1] = temp;
-            }
-        }
-    }
-
-    double mediana = 0.0;
-    if (k % 2 == 0) {
-        mediana = (notasOrdenadas[k / 2 - 1] + notasOrdenadas[k / 2]) / 2.0;
-    } else {
-        mediana = notasOrdenadas[k / 2];
-    }
+    double desviacion = util::calcularDesviacionEstandar(notasFinales, promedio);
+    double mediana = util::calcularMediana(notasFinales);
 
     int contA = 0;
     int contB = 0;
@@ -476,7 +415,7 @@ void SistemaNotas::estadisticas() {
 
     for (const modelo::Estudiante& est : estudiantes_) {
         if (!est.estaInscrito()) continue;
-        string letra = obtenerLetra(est.getNotaFinal());
+        string letra = est.obtenerLetra();
         if (letra == "A") contA++;
         else if (letra == "B") contB++;
         else if (letra == "C") contC++;
@@ -535,26 +474,22 @@ void SistemaNotas::modificarPesos() {
     cout << "Nuevo peso P3: ";
     cin >> pesoP3;
 
-    double total = pesoP1 + pesoP2 + pesoP3;
-    if (fabs(total - 1.0) > 0.01) {
-        cout << "ADVERTENCIA: Los pesos suman " << total * 100 << "%, no 100%." << endl;
-        cout << "Se normalizaran automaticamente." << endl;
-        pesoP1 /= total;
-        pesoP2 /= total;
-        pesoP3 /= total;
+    if (validacion::normalizarPesos(pesoP1, pesoP2, pesoP3)) {
+        cout << "ADVERTENCIA: Los pesos no sumaban 100%." << endl;
+        cout << "Se normalizaron automaticamente." << endl;
     }
 
     cout << "Pesos actualizados: P1=" << pesoP1 * 100 << "%, P2=" << pesoP2 * 100 << "%, P3=" << pesoP3 * 100
               << "%" << endl;
 
-    cout << "\nNota minima aprobatoria actual: " << notaMinima<< endl;
-    notaMinima= validacion::validarEntradaDecimal("Nueva nota minima: ", 0, 100);
+    cout << "\nNota minima aprobatoria actual: " << notaMinima << endl;
+    notaMinima = validacion::validarEntradaDecimal("Nueva nota minima: ", 0, 100);
 
     cout << "Nota minima para tabla de honor actual: " << notaMinimaHonor << endl;
     notaMinimaHonor = validacion::validarEntradaDecimal("Nueva nota minima honor: ", 0, 100);
 
-    cout << "Asistencia minima actual: " << asistenciaMinima<< "%" << endl;
-    asistenciaMinima= validacion::validarEntradaDecimal("Nueva asistencia minima (%): ", 0, 100);
+    cout << "Asistencia minima actual: " << asistenciaMinima << "%" << endl;
+    asistenciaMinima = validacion::validarEntradaDecimal("Nueva asistencia minima (%): ", 0, 100);
 
     cout << "Configuracion guardada." << endl;
     registrarLog("Configuracion academica modificada");
@@ -578,14 +513,14 @@ void SistemaNotas::tablaHonor() {
     for (size_t i = 0; i < estudiantes_.size(); i++) {
         const modelo::Estudiante& est = estudiantes_[i];
         if (!est.estaInscrito()) continue;
-        if (est.getNotaFinal() >= notaMinimaHonor && est.getAsistencia() >= asistenciaMinima) {
+        if (est.cumpleTablaHonor(notaMinimaHonor, asistenciaMinima)) {
             indicesHonor[totalHonor++] = static_cast<int>(i);
         }
     }
 
     if (totalHonor == 0) {
         cout << "No hay estudiantes que cumplan los requisitos para la tabla de honor." << endl;
-        cout << "(Nota >= " << notaMinimaHonor << " y Asistencia >= " << asistenciaMinima<< "%)" << endl;
+        cout << "(Nota >= " << notaMinimaHonor << " y Asistencia >= " << asistenciaMinima << "%)" << endl;
         return;
     }
 
@@ -601,7 +536,7 @@ void SistemaNotas::tablaHonor() {
 
     cout << "\n" << util::lineaSeparadora(75, '=') << endl;
     cout << "         TABLA DE HONOR" << endl;
-    cout << "         (Nota >= " << notaMinimaHonor << " | Asistencia >= " << asistenciaMinima<< "%)"
+    cout << "         (Nota >= " << notaMinimaHonor << " | Asistencia >= " << asistenciaMinima << "%)"
               << endl;
     cout << util::lineaSeparadora(75, '=') << endl;
     cout << util::rellenarDerecha("POS", 5) << util::rellenarDerecha("NOMBRE", 25)
@@ -789,11 +724,11 @@ void SistemaNotas::reportePorCarrera() {
             double final = calcularFinal(static_cast<int>(i));
             sumaNotas += final;
             sumaAsistencia += est.getAsistencia();
-            if (final >= notaMinima) aprobadosCarrera++;
+            if (est.estaAprobado(notaMinima)) aprobadosCarrera++;
 
             cout << "  " << util::rellenarDerecha(est.getNombre(), 25) << " | Sem " << est.getSemestre()
                       << " | Final: " << util::rellenarDerecha(util::formatoNota(final), 7) << " ("
-                      << obtenerLetra(final) << ")"
+                      << est.obtenerLetra() << ")"
                       << " | Asist: " << util::formatoNota(est.getAsistencia()) << "%" << endl;
         }
 
@@ -842,7 +777,7 @@ void SistemaNotas::exportarNotas() {
         if (!est.estaInscrito()) continue;
 
         double final = calcularFinal(static_cast<int>(i));
-        if (final >= notaMinima) {
+        if (est.estaAprobado(notaMinima)) {
             aprobados++;
         } else {
             reprobados++;
@@ -854,7 +789,7 @@ void SistemaNotas::exportarNotas() {
                 << util::rellenarDerecha(util::formatoNota(est.getNota2()), 7)
                 << util::rellenarDerecha(util::formatoNota(est.getNota3()), 7)
                 << util::rellenarDerecha(util::formatoNota(final), 8)
-                << util::rellenarDerecha(obtenerEstado(final), 12) << endl;
+            << util::rellenarDerecha(est.obtenerEstado(notaMinima), 12) << endl;
     }
 
     archivo << util::lineaSeparadora(90, '=') << endl;
@@ -880,19 +815,9 @@ void SistemaNotas::estudiantesEnRiesgo() {
         modelo::Estudiante& est = estudiantes_[i];
         if (!est.estaInscrito()) continue;
 
-        if (estaEnRiesgo(static_cast<int>(i))) {
-            double final = est.getNotaFinal();
-            string razones;
-
-            if (final < notaMinima) razones += "Nota baja";
-            if (est.getAsistencia() < asistenciaMinima) {
-                if (!razones.empty()) razones += ", ";
-                razones += "Baja asistencia";
-            }
-            if (final >= 55 && final <= 65) {
-                if (!razones.empty() && razones.find("Zona critica") == string::npos) razones += ", ";
-                razones += "Zona critica (55-65)";
-            }
+        double final = calcularFinal(static_cast<int>(i));
+        if (est.estaEnRiesgoAcademico(notaMinima, asistenciaMinima)) {
+            string razones = est.obtenerRazonesRiesgo(notaMinima, asistenciaMinima);
 
             cout << "  " << util::rellenarDerecha(est.getNombre(), 25) << " | " << est.getMatricula()
                       << " | Final: " << util::formatoNota(final)

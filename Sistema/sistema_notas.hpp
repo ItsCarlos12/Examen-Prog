@@ -47,10 +47,6 @@ private:
     void registrarLog(const string& evento);
 
     double calcularFinal(int idx);
-    string obtenerLetra(double nota) const;
-    string obtenerEstado(double nota) const;
-    string obtenerEstadoAsistencia(double asistencia) const;
-    bool estaEnRiesgo(int idx);
 
     void agregarEstudiante();
     void verEstudiantes();

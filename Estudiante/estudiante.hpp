@@ -58,6 +58,17 @@ namespace modelo {
     void setAsistencia(double asistencia);
     void setInscrito(bool inscrito);
 
+    // Reglas academicas propias del estudiante.
+    double calcularNotaFinal(double peso1, double peso2, double peso3);
+    string obtenerLetra() const;
+    string obtenerEstado(double notaMinima) const;
+    string obtenerEstadoAsistencia(double asistenciaMinima) const;
+    bool estaAprobado(double notaMinima) const;
+    bool cumpleAsistencia(double asistenciaMinima) const;
+    bool cumpleTablaHonor(double notaMinimaHonor, double asistenciaMinima) const;
+    bool estaEnRiesgoAcademico(double notaMinima, double asistenciaMinima) const;
+    string obtenerRazonesRiesgo(double notaMinima, double asistenciaMinima) const;
+
 };
 
 }  // namespace modelo

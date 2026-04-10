@@ -1,5 +1,6 @@
 #include "validacion.hpp"
 
+#include <cmath>
 #include <iostream>
 #include <limits>
 
@@ -64,6 +65,25 @@ bool validarCarrera(const std::string& carrera, const std::vector<std::string>& 
 bool validarSemestre(int semestre) { return semestre >= 1 && semestre <= 12; }
 
 bool validarAsistencia(double porcentaje) { return porcentaje >= 0.0 && porcentaje <= 100.0; }
+
+bool normalizarPesos(double& peso1, double& peso2, double& peso3, double tolerancia) {
+    double total = peso1 + peso2 + peso3;
+    if (std::fabs(total - 1.0) <= tolerancia) {
+        return false;
+    }
+
+    if (std::fabs(total) < 1e-9) {
+        peso1 = 0.33;
+        peso2 = 0.33;
+        peso3 = 0.34;
+        return true;
+    }
+
+    peso1 /= total;
+    peso2 /= total;
+    peso3 /= total;
+    return true;
+}
 
 int validarEntradaEntera(const std::string& mensaje, int minimo, int maximo) {
     int valor;

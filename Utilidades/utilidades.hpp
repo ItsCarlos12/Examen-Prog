@@ -2,6 +2,7 @@
 #define UTILIDADES_HPP
 
 #include <string>
+#include <vector>
 
 using namespace std;
 
@@ -20,6 +21,9 @@ bool compararIgnorandoCase(const string& a, const string& b);
 bool contieneTexto(const string& texto, const string& busqueda);
 string formatoNota(double nota);
 string barraProgreso(double porcentaje, int largo = 20);
+double calcularPromedio(const vector<double>& valores);
+double calcularMediana(vector<double> valores);
+double calcularDesviacionEstandar(const vector<double>& valores, double media);
 
 }  // namespace util
 
